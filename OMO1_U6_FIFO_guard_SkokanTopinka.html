@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FIFO Guard – Ověřovací prototyp (Ú6 / KIT-OMO1)</title>
+  <style>
+    /* =========================================================================
+       LIGHT GREEN / SAGE & MINT ARCHITEKTONICKÝ STYL
+       ========================================================================= */
+    :root {
+      --bg: #f0f7f2;
+      --surface: #ffffff;
+      --surface-alt: #f7fcf9;
+      --border: #d5e8dc;
+      --border-strong: #b6d8c3;
+      --forest: #14532d;
+      --emerald-dark: #166534;
+      --emerald: #15803d;
+      --emerald-bright: #16a34a;
+      --mint-accent: #4ade80;
+      --mint-soft: #dcfce7;
+      --text-main: #14261c;
+      --text-secondary: #2d4739;
+      --muted: #527060;
+      --danger: #991b1b;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --warn: #92400e;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --ok: #14532d;
+      --ok-bg: #dcfce7;
+      --ok-border: #86efac;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text-main);
+      line-height: 1.45;
+      font-size: 14px;
+    }
+
+    /* Horní lišta v lesní zelené se světle zeleným spodním akcentem */
+    header {
+      background: var(--forest);
+      color: #ffffff;
+      padding: 14px 20px;
+      border-bottom: 3px solid var(--mint-accent);
+      box-shadow: 0 2px 10px rgba(20, 83, 45, 0.12);
+    }
+    .header-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; flex-direction: column; }
+    .brand-eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #bbf7d0;
+    }
+    .brand-title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; color: #ffffff; }
+    .role-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .role-controls label { font-size: 12px; color: #dcfce7; font-weight: 600; }
+    select, input[type="text"], input[type="number"], textarea {
+      font-family: inherit;
+      font-size: 13px;
+      padding: 7px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--text-main);
+    }
+    select:focus, input:focus, textarea:focus {
+      outline: 2px solid var(--emerald-bright);
+      outline-offset: 1px;
+    }
+    header select {
+      background: var(--emerald-dark);
+      color: #ffffff;
+      border-color: #22c55e;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    header .btn {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      border-color: rgba(187, 247, 208, 0.45);
+    }
+    header .btn:hover {
+      background: rgba(255, 255, 255, 0.22);
+      border-color: #bbf7d0;
+    }
+
+    main { max-width: 1220px; margin: 18px auto 40px; padding: 0 16px; }
+
+    /* RBAC informační pruh */
+    .rbac-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--emerald-bright);
+      padding: 10px 14px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 1px 3px rgba(20, 83, 45, 0.04);
+    }
+    .rbac-strip small { color: var(--muted); display: block; }
+
+    /* KPI karty */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--emerald-bright);
+      border-radius: 6px;
+      padding: 12px 14px;
+      box-shadow: 0 1px 3px rgba(20, 83, 45, 0.04);
+    }
+    .kpi-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .kpi-val { font-size: 24px; font-weight: 700; color: var(--forest); margin-top: 2px; }
+    .kpi-sub { font-size: 11px; color: var(--muted); }
+
+    /* Karty sekcí */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 4px rgba(20, 83, 45, 0.04);
+    }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+      color: var(--forest);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Štítky (Tags) */
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: #ecfdf5;
+      color: var(--emerald-dark);
+      border: 1px solid var(--border-strong);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .tag-dark { background: var(--emerald-dark); color: #ffffff; border-color: var(--emerald-dark); }
+    .tag-danger { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
+    .tag-warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-border); }
+    .tag-ok { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-border); }
+
+    /* Tlačítka */
+    .btn {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: #f0fdf4;
+      color: var(--emerald-dark);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    }
+    .btn:hover { background: #dcfce7; border-color: var(--emerald-bright); }
+    .btn-primary {
+      background: var(--emerald);
+      color: #ffffff;
+      border-color: var(--emerald);
+    }
+    .btn-primary:hover {
+      background: var(--emerald-dark);
+      border-color: var(--emerald-dark);
+    }
+    .btn-danger { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
+    .btn-danger:hover { background: #fee2e2; border-color: #f87171; }
+    .btn-warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-border); }
+    .btn-warn:hover { background: #fef3c7; border-color: #fbbf24; }
+    .btn-sm { padding: 5px 9px; font-size: 12px; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    /* Tabulky */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: #ecfdf5;
+      color: var(--emerald-dark);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 700;
+      border-bottom: 2px solid var(--border-strong);
+    }
+    tr:hover td { background: #f7fcf9; }
+
+    /* Boxy případů */
+    .case-box {
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--emerald-bright);
+      border-radius: 6px;
+      padding: 13px 14px;
+      margin-bottom: 12px;
+      background: var(--surface-alt);
+    }
+    .case-box.escalated { border-left-color: var(--danger); background: #fffafa; }
+    .case-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      margin: 8px 0 10px;
+      font-size: 13px;
+    }
+    .case-meta div span { color: var(--muted); font-size: 12px; display: block; }
+    .case-meta div strong { color: var(--text-main); }
+
+    /* Formuláře */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--emerald-dark);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+    .field input, .field select, .field textarea { width: 100%; }
+
+    /* Notifikace */
+    .alert {
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-alt);
+    }
+    .alert-danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
+    .alert-ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
+    .alert-warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
+
+    /* Náhled čtečky WMS 360 px */
+    .scanner-frame-active {
+      max-width: 360px !important;
+      margin: 0 auto;
+      border: 3px solid var(--forest);
+      border-radius: 14px;
+      padding: 12px;
+      background: var(--bg);
+      box-shadow: 0 8px 24px rgba(20, 83, 45, 0.14);
+    }
+    .scanner-task {
+      background: #ffffff;
+      border: 2px solid var(--emerald);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .scanner-big-id {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      background: #ecfdf5;
+      color: var(--forest);
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px dashed var(--emerald);
+      text-align: center;
+      margin: 8px 0;
+    }
+
+    .timeline { margin: 6px 0 0; padding-left: 16px; font-size: 12px; color: var(--text-secondary); }
+    .timeline li { margin-bottom: 3px; }
+    .empty-state {
+      text-align: center;
+      padding: 20px;
+      color: var(--muted);
+      font-style: italic;
+      background: var(--surface-alt);
+      border: 1px dashed var(--border-strong);
+      border-radius: 6px;
+    }
+
+    /* Záložky */
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .tab-btn {
+      padding: 7px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--emerald-dark);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tab-btn:hover { background: #ecfdf5; }
+    .tab-btn.active {
+      background: var(--emerald);
+      color: #ffffff;
+      border-color: var(--emerald);
+    }
+
+    footer {
+      max-width: 1220px;
+      margin: 0 auto 30px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border-strong);
+      color: var(--muted);
+      font-size: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-eyebrow">KIT/OMO1 · Úkol Ú6 · Ověřovací prototyp procesu TO-BE</span>
+        <span class="brand-title">FIFO Guard — Řízení a náprava FIFO chyb na skladě</span>
+      </div>
+      <div class="role-controls">
+        <label for="roleSelect">Aktivní role (RBAC):</label>
+        <select id="roleSelect" onchange="switchRole(this.value)">
+          <option value="IT">Datový inženýr (IT) / Vlastník procesu</option>
+          <option value="LOGISTIK">Průmyslový logistik</option>
+          <option value="SKLADNIK_101">Skladník #101 (čtečka WMS)</option>
+          <option value="SKLADNIK_102">Skladník #102 (čtečka WMS)</option>
+        </select>
+        <button class="btn btn-sm" onclick="resetDemo()" title="Vymazat data a obnovit výchozí stav">Resetovat data</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div id="globalNotice"></div>
+    <div id="appRoot"></div>
+  </main>
+
+  <footer>
+    <span>Odvozeno 1:1 z analytického zadání Ú5 a TO-BE BPMN 2.0 / DMN 1.3 (Ú4, práh DMN &gt; 1 hod) · Anonymizovaná data v paměti prohlížeče.</span>
+    <span>Autoři: Petr Skokan, Topinka</span>
+  </footer>
+
+  <script>
+    const MOVEMENT_TYPES = [
+      "Standardní výdej",
+      "Systémová výjimka (blokace/korekce)",
+      "Neznámý / neúplný"
+    ];
+
+    let state = {
+      activeRole: "IT",
+      activeTab: "batches",
+      scannerPreview360: false,
+      dmnThresholdHours: 1, // Hraniční hodnota DMN: > 1 hod (vs. <= 1 hod)
+      seq: { batch: 1, incident: 1, evidence: 1, task: 1, anomaly: 1 },
+      importBatches: [],
+      incidents: [],
+      evidenceRecords: [],
+      wmsTasks: [],
+      anomalyLogs: [],
+      itAlerts: []
+    };
+
+    function nowStr() {
+      const d = new Date();
+      return d.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+
+    function showNotice(msg, type = "ok") {
+      const el = document.getElementById("globalNotice");
+      el.innerHTML = `<div class="alert alert-${type}"><strong>${type === "danger" ? "Chyba / Alert:" : type === "warn" ? "Upozornění:" : "Provedeno:"}</strong> ${msg}</div>`;
+    }
+
+    function clearNotice() {
+      document.getElementById("globalNotice").innerHTML = "";
+    }
+
+    // =========================================================================
+    // DMN 1.3 ENGINE (Hit Policy: FIRST, práh strictly > 1 hod vs. <= 1 hod)
+    // =========================================================================
+    function evaluateDMN(typPohybu, dilNaSklade, stariDiluHod) {
+      const T = Number(state.dmnThresholdHours);
+      // Pravidlo 1: Systémová výjimka
+      if (typPohybu === "Systémová výjimka (blokace/korekce)") {
+        return {
+          rule: 1,
+          output: "Vyřadit (falešná chyba)",
+          branch: "Falešná chyba",
+          reason: "Pravidlo #1: Známá systémová výjimka (blokace jakosti / korekce zásob)."
+        };
+      }
+      // Pravidlo 2: Neznámý / neúplný typ pohybu
+      if (typPohybu === "Neznámý / neúplný") {
+        return {
+          rule: 2,
+          output: "Kontrola logistikem (sporný případ)",
+          branch: "Sporný případ",
+          reason: "Pravidlo #2: Neznámý nebo neúplný typ pohybu z výrobního systému."
+        };
+      }
+      // Pravidlo 3: Standardní výdej, díl na skladě, stáří > T (výchozí > 1 hod)
+      if (typPohybu === "Standardní výdej" && dilNaSklade === true && stariDiluHod > T) {
+        return {
+          rule: 3,
+          output: "Automatická náprava (WMS)",
+          branch: "Automatická náprava",
+          reason: `Pravidlo #3: Jednoznačná FIFO chyba (stáří ${stariDiluHod} h > ${T} h), starší díl je na skladě.`
+        };
+      }
+      // Pravidlo 4: Standardní výdej, díl na skladě, stáří <= T (výchozí <= 1 hod)
+      if (typPohybu === "Standardní výdej" && dilNaSklade === true && stariDiluHod <= T) {
+        return {
+          rule: 4,
+          output: "Kontrola logistikem (sporný případ)",
+          branch: "Sporný případ",
+          reason: `Pravidlo #4: Hraniční stáří dílu (${stariDiluHod} h <= ${T} h) – možné souběžné vychystávání.`
+        };
+      }
+      // Pravidlo 5: Standardní výdej, díl NENÍ na skladě, stáří > T (výchozí > 1 hod)
+      if (typPohybu === "Standardní výdej" && dilNaSklade === false && stariDiluHod > T) {
+        return {
+          rule: 5,
+          output: "Pouze zaevidovat",
+          branch: "Pouze evidence",
+          reason: `Pravidlo #5: Jednoznačná FIFO chyba (${stariDiluHod} h > ${T} h), ale starší díl již na skladě není.`
+        };
+      }
+      // Pravidlo 6: Záchytné pravidlo (např. Standardní výdej, dilNaSklade=false, stariDiluHod <= 1)
+      return {
+        rule: 6,
+        output: "Kontrola logistikem (sporný případ)",
+        branch: "Sporný případ",
+        reason: `Pravidlo #6: Záchytné pravidlo pro ostatní hraniční kombinace (díl není na skladě a stáří <= ${T} h).`
+      };
+    }
+
+    function addHistory(incident, text, actor) {
+      incident.history.push({ time: nowStr(), actor, text });
+    }
+
+    function logAnomalyKPI(incident, zdroj, duvod) {
+      const id = "KPI-" + String(state.seq.anomaly++).padStart(3, "0");
+      state.anomalyLogs.unshift({
+        idLogu: id,
+        idPripadu: incident.idPripadu,
+        zdrojVyrazeni: zdroj,
+        typPohybu: incident.typPohybu,
+        duvodVyrazeni: duvod,
+        casZalogovani: nowStr()
+      });
+      incident.stav = "Anomálie vyřazena a zalogována";
+      incident.casUzavreni = nowStr();
+      addHistory(incident, `Zalogováno do LogAnomaliiKPI (${id}, důvod: ${duvod}) -> End Event: Anomálie vyřazena a zalogována`, zdroj);
+    }
+
+    function recordEvidenceOnly(incident, actor) {
+      const id = "EVID-" + String(state.seq.evidence++).padStart(3, "0");
+      state.evidenceRecords.unshift({
+        idZaznamu: id,
+        idPripadu: incident.idPripadu,
+        idChybujicihoSkladnika: incident.idSkladnika,
+        kodDilu: incident.kodDilu,
+        idOpomenutePalety: incident.idOpomenutePalety,
+        typZaverecneAkce: "PouzeEvidence",
+        casZapisu: nowStr(),
+        stavNapravy: "Uzavrena",
+        casUzavreniNapravy: nowStr()
+      });
+      incident.stav = "Chyba FIFO pouze zaevidována";
+      incident.casUzavreni = nowStr();
+      addHistory(incident, `Zapsáno do EvidenceChyb (${id}, PouzeEvidence) -> End Event: Chyba FIFO pouze zaevidována`, actor);
+    }
+
+    function executeParallelFix(incident, actor) {
+      const evidId = "EVID-" + String(state.seq.evidence++).padStart(3, "0");
+      const taskId = "WMS-" + String(state.seq.task++).padStart(3, "0");
+
+      state.evidenceRecords.unshift({
+        idZaznamu: evidId,
+        idPripadu: incident.idPripadu,
+        idChybujicihoSkladnika: incident.idSkladnika,
+        kodDilu: incident.kodDilu,
+        idOpomenutePalety: incident.idOpomenutePalety,
+        typZaverecneAkce: "FyzickaNaprava",
+        casZapisu: nowStr(),
+        stavNapravy: "Otevrena",
+        casUzavreniNapravy: null
+      });
+
+      state.wmsTasks.unshift({
+        idUkolu: taskId,
+        idPripadu: incident.idPripadu,
+        idSkladnika: incident.idSkladnika,
+        idOpomenutePalety: incident.idOpomenutePalety,
+        kodDilu: incident.kodDilu,
+        cilovaLokace: incident.lokace,
+        casOdeslani: nowStr(),
+        lhutaSLA: "+2 hod",
+        casDokonceni: null,
+        eskalovano: false,
+        stavEskalace: "Zadna",
+        poznamkaEskalace: null
+      });
+
+      incident.stav = "Čeká na fyzickou nápravu";
+      addHistory(incident, `AND Split: Souběžně zapsána evidence (${evidId}, Otevřená) a odeslán prioritní úkol WMS (${taskId}) pro ${incident.idSkladnika}`, actor);
+    }
+
+    function processIncomingBatch(batchName, movements) {
+      const batchId = "DAVKA-" + String(state.seq.batch++).padStart(3, "0");
+      const batch = {
+        idDavky: batchId,
+        nazev: batchName,
+        casSpusteni: nowStr(),
+        pocetPohybu: movements.length,
+        stavDavky: "ZpracovavaSe",
+        chybovaZprava: null
+      };
+
+      const invalidItems = movements.filter(m => !m.idPohybu || !m.idPalety || !m.kodDilu || !m.idSkladnika || !m.typPohybu);
+      if (invalidItems.length > 0) {
+        batch.stavDavky = "Selhání aktualizace dat";
+        batch.chybovaZprava = `Neúplná struktura dat u ${invalidItems.length} záznamů (chybí povinné pole, např. idPalety). Zpracování zastaveno před vyhodnocením FIFO.`;
+        state.importBatches.unshift(batch);
+        state.itAlerts.unshift({ cas: nowStr(), idDavky: batchId, zprava: batch.chybovaZprava });
+        showNotice(`Dávka ${batchId} selhala při validaci (Error End Event: Selhání aktualizace dat). Odeslán alert Datovému inženýrovi (IT).`, "danger");
+        render();
+        return;
+      }
+
+      const deviations = movements.filter(m => m.fifoPoruseno === true);
+      if (deviations.length === 0) {
+        batch.stavDavky = "Sklad bez FIFO chyb";
+        state.importBatches.unshift(batch);
+        showNotice(`Dávka ${batchId} (${movements.length} pohybů) byla validována – nenalezena žádná FIFO odchylka (End Event: Sklad bez FIFO chyb).`, "ok");
+        render();
+        return;
+      }
+
+      deviations.forEach(m => {
+        const incId = "FIFO-" + String(state.seq.incident++).padStart(3, "0");
+        const dmn = evaluateDMN(m.typPohybu, m.dilNaSklade, Number(m.stariDiluHod));
+        const inc = {
+          idPripadu: incId,
+          idDavky: batchId,
+          idPohybuChybneho: m.idPohybu,
+          idPaletyVydane: m.idPalety,
+          idOpomenutePalety: m.idOpomenutePalety,
+          kodDilu: m.kodDilu,
+          idZakazky: m.idZakazky || "ZAK-N/A",
+          idSkladnika: m.idSkladnika,
+          lokace: m.lokace,
+          typPohybu: m.typPohybu,
+          stariOpomenutehoDiluHod: Number(m.stariDiluHod),
+          dilNaSklade: m.dilNaSklade,
+          vysledekDMN: dmn.output,
+          dmnRule: dmn.rule,
+          dmnReason: dmn.reason,
+          stav: "Detekována",
+          casDetekce: nowStr(),
+          casUzavreni: null,
+          history: []
+        };
+        addHistory(inc, `Detekována FIFO odchylka z dávky ${batchId} (vydána ${m.idPalety}, opomenuta starší ${m.idOpomenutePalety})`, "Systém (FIFO)");
+        addHistory(inc, `DMN triáž (Hit Policy FIRST): ${dmn.output} (${dmn.reason})`, "DMN Engine");
+
+        state.incidents.unshift(inc);
+
+        if (dmn.branch === "Falešná chyba") {
+          logAnomalyKPI(inc, "DMN", dmn.reason);
+        } else if (dmn.branch === "Pouze evidence") {
+          recordEvidenceOnly(inc, "Systém (DMN)");
+        } else if (dmn.branch === "Automatická náprava") {
+          executeParallelFix(inc, "Systém (DMN)");
+        } else {
+          inc.stav = "K prověření logistikem";
+          addHistory(inc, "Předáno do fronty Průmyslového logistika (UC-01)", "Systém");
+        }
+      });
+
+      batch.stavDavky = `Zpracována (${deviations.length} odchylek)`;
+      state.importBatches.unshift(batch);
+      showNotice(`Dávka ${batchId} zpracována: validováno ${movements.length} pohybů, detekováno a roztříděno ${deviations.length} FIFO odchylek přes DMN (práh > ${state.dmnThresholdHours} hod).`, "ok");
+      render();
+    }
+
+    // Testovací dávka pokrývající všech 6 pravidel DMN + přesnou hranici 1,0 h vs. 1,1 h
+    function runFullDMNTestBatch() {
+      const sample = [
+        {
+          idPohybu: "POH-9001", idPalety: "PAL-2088", idOpomenutePalety: "PAL-1940", kodDilu: "VYL-BLATNIK-L",
+          idZakazky: "ZAK-4401", idSkladnika: "SKL-101", lokace: "HALA-A / R04-02",
+          typPohybu: "Standardní výdej", dilNaSklade: true, stariDiluHod: 3.5, fifoPoruseno: true
+        },
+        {
+          idPohybu: "POH-9002", idPalety: "PAL-2091", idOpomenutePalety: "PAL-2010", kodDilu: "VYL-DVERE-P",
+          idZakazky: "ZAK-4402", idSkladnika: "SKL-102", lokace: "HALA-A / R02-11",
+          typPohybu: "Standardní výdej", dilNaSklade: true, stariDiluHod: 1.1, fifoPoruseno: true
+        },
+        {
+          idPohybu: "POH-9003", idPalety: "PAL-2095", idOpomenutePalety: "PAL-1855", kodDilu: "VYL-KAPOTA-01",
+          idZakazky: "ZAK-4405", idSkladnika: "SKL-101", lokace: "HALA-B / R01-05",
+          typPohybu: "Systémová výjimka (blokace/korekce)", dilNaSklade: true, stariDiluHod: 12.0, fifoPoruseno: true
+        },
+        {
+          idPohybu: "POH-9004", idPalety: "PAL-2102", idOpomenutePalety: "PAL-2077", kodDilu: "VYL-STRECHA-02",
+          idZakazky: "ZAK-4408", idSkladnika: "SKL-101", lokace: "HALA-B / R06-03",
+          typPohybu: "Standardní výdej", dilNaSklade: true, stariDiluHod: 1.0, fifoPoruseno: true
+        },
+        {
+          idPohybu: "POH-9005", idPalety: "PAL-2110", idOpomenutePalety: "PAL-1901", kodDilu: "VYL-BLATNIK-P",
+          idZakazky: "ZAK-4410", idSkladnika: "SKL-102", lokace: "HALA-A / R03-08",
+          typPohybu: "Standardní výdej", dilNaSklade: false, stariDiluHod: 2.5, fifoPoruseno: true
+        },
+        {
+          idPohybu: "POH-9006", idPalety: "PAL-2114", idOpomenutePalety: "PAL-2060", kodDilu: "VYL-PRAH-L",
+          idZakazky: "ZAK-4412", idSkladnika: "SKL-101", lokace: "HALA-C / R02-01",
+          typPohybu: "Neznámý / neúplný", dilNaSklade: true, stariDiluHod: 5.0, fifoPoruseno: true
+        },
+        {
+          idPohybu: "POH-9007", idPalety: "PAL-2119", idOpomenutePalety: "PAL-2099", kodDilu: "VYL-PRAH-P",
+          idZakazky: "ZAK-4415", idSkladnika: "SKL-102", lokace: "HALA-C / R02-02",
+          typPohybu: "Standardní výdej", dilNaSklade: false, stariDiluHod: 0.5, fifoPoruseno: true
+        }
+      ];
+      processIncomingBatch("Hodinová dávka (6 pravidel DMN + hranice 1,0 h / 1,1 h)", sample);
+    }
+
+    function runCleanBatch() {
+      const clean = [
+        { idPohybu: "POH-9101", idPalety: "PAL-3001", kodDilu: "VYL-DVERE-L", idSkladnika: "SKL-101", typPohybu: "Standardní výdej", fifoPoruseno: false },
+        { idPohybu: "POH-9102", idPalety: "PAL-3002", kodDilu: "VYL-BLATNIK-L", idSkladnika: "SKL-102", typPohybu: "Standardní výdej", fifoPoruseno: false }
+      ];
+      processIncomingBatch("Hodinová dávka (bez porušení FIFO)", clean);
+    }
+
+    function runInvalidBatch() {
+      const broken = [
+        { idPohybu: "POH-9201", idPalety: "", kodDilu: "VYL-KAPOTA-01", idSkladnika: "SKL-101", typPohybu: "Standardní výdej", fifoPoruseno: true }
+      ];
+      processIncomingBatch("Poškozená dávka (chybějící ID palety)", broken);
+    }
+
+    function submitCustomDeviation(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const custom = [{
+        idPohybu: "POH-MAN-" + Math.floor(100 + Math.random() * 899),
+        idPalety: "PAL-NOV-" + Math.floor(100 + Math.random() * 899),
+        idOpomenutePalety: fd.get("idOpomenutePalety").trim() || "PAL-1777",
+        kodDilu: fd.get("kodDilu").trim() || "VYL-TEST-01",
+        idZakazky: "ZAK-TEST",
+        idSkladnika: fd.get("idSkladnika"),
+        lokace: fd.get("lokace").trim() || "HALA-A / R01-01",
+        typPohybu: fd.get("typPohybu"),
+        dilNaSklade: fd.get("dilNaSklade") === "true",
+        stariDiluHod: parseFloat(fd.get("stariDiluHod")),
+        fifoPoruseno: true
+      }];
+      processIncomingBatch("Ruční testovací odchylka (DMN test)", custom);
+    }
+
+    function resolveDisputed(incId, decision) {
+      const inc = state.incidents.find(i => i.idPripadu === incId);
+      if (!inc || inc.stav !== "K prověření logistikem") return;
+
+      if (decision === "FALSE") {
+        const reasonInput = document.getElementById(`reason_${incId}`);
+        const reason = reasonInput ? reasonInput.value.trim() : "";
+        if (!reason) {
+          showNotice(`U případu ${incId} musíte při vyřazení jako falešné chyby vyplnit povinný důvod (AC-01.2).`, "danger");
+          if (reasonInput) reasonInput.focus();
+          return;
+        }
+        logAnomalyKPI(inc, "Logistik", reason);
+        showNotice(`Případ ${incId} byl vyřazen jako anomálie a zapsán do LogAnomaliiKPI.`, "ok");
+      } else if (decision === "VALID_NO_STOCK") {
+        recordEvidenceOnly(inc, "Průmyslový logistik (UC-01)");
+        showNotice(`Případ ${incId} byl potvrzen (díl již není na skladě) a pouze zaevidován.`, "ok");
+      } else if (decision === "VALID_IN_STOCK") {
+        executeParallelFix(inc, "Průmyslový logistik (UC-01)");
+        showNotice(`Případ ${incId} byl potvrzen – paralelně zaevidován a odeslán prioritní úkol do čtečky pro ${inc.idSkladnika}.`, "ok");
+      }
+      render();
+    }
+
+    function fillScan(taskId, value) {
+      const inp = document.getElementById(`scan_${taskId}`);
+      if (inp) inp.value = value;
+    }
+
+    function confirmPriorityIssue(taskId) {
+      const task = state.wmsTasks.find(t => t.idUkolu === taskId);
+      if (!task || task.casDokonceni) return;
+
+      const inp = document.getElementById(`scan_${taskId}`);
+      const scanned = inp ? inp.value.trim().toUpperCase() : "";
+      const expected = task.idOpomenutePalety.toUpperCase();
+
+      if (scanned !== expected) {
+        showNotice(`Naskenována nesprávná paleta „${scanned || "(prázdné)"}“ (očekáváno ID: ${expected}). Dokončení výdeje zablokováno (AC-02.2).`, "danger");
+        return;
+      }
+
+      task.casDokonceni = nowStr();
+      const evid = state.evidenceRecords.find(e => e.idPripadu === task.idPripadu);
+      if (evid) {
+        evid.stavNapravy = "Uzavrena";
+        evid.casUzavreniNapravy = nowStr();
+      }
+      const inc = state.incidents.find(i => i.idPripadu === task.idPripadu);
+      if (inc) {
+        inc.stav = "Chybový díl vydán a chyba zaevidována";
+        inc.casUzavreni = nowStr();
+        addHistory(inc, `UC-02: Skladník (${task.idSkladnika}) naskenoval a vydal paletu ${expected}`, task.idSkladnika);
+        addHistory(inc, `AND Join: Evidence (${evid ? evid.idZaznamu : "-"}) uzavřena -> End Event: Chybový díl vydán a chyba zaevidována`, "Systém");
+      }
+      showNotice(`Přednostní výdej palety ${expected} potvrzen. Případ ${task.idPripadu} byl uzavřen (AND Join).`, "ok");
+      render();
+    }
+
+    function simulateSLABreach(taskId) {
+      const task = state.wmsTasks.find(t => t.idUkolu === taskId);
+      if (!task || task.casDokonceni || task.eskalovano) return;
+
+      task.eskalovano = true;
+      task.stavEskalace = "Aktivni";
+      task.lhutaSLA = "PO LHŮTĚ (> 2 hod)";
+
+      const inc = state.incidents.find(i => i.idPripadu === task.idPripadu);
+      if (inc) {
+        addHistory(inc, `Timer Boundary Event (2 hod, nepřerušovací): Odeslána urgence a vytvořena eskalace pro Průmyslového logistika (úkol ${taskId} zůstává aktivní).`, "Systém (SLA)");
+      }
+      showNotice(`Vypršela 2h lhůta SLA u úkolu ${taskId}. Úkol zůstává ve čtečce skladníka aktivní a současně byl eskalován Průmyslovému logistikovi (UC-03).`, "warn");
+      render();
+    }
+
+    function resolveEscalation(taskId, action) {
+      const task = state.wmsTasks.find(t => t.idUkolu === taskId);
+      if (!task || task.stavEskalace !== "Aktivni") return;
+
+      const noteInput = document.getElementById(`esc_note_${taskId}`);
+      const note = noteInput ? noteInput.value.trim() : "";
+      if (!note) {
+        showNotice(`Pro uzavření eskalace u úkolu ${taskId} musíte vyplnit povinnou příčinu prodlení (AC-03.2).`, "danger");
+        if (noteInput) noteInput.focus();
+        return;
+      }
+
+      const inc = state.incidents.find(i => i.idPripadu === task.idPripadu);
+      task.poznamkaEskalace = note;
+      task.stavEskalace = "Eskalace vyřešena";
+
+      if (action === "REASSIGN") {
+        const targetSel = document.getElementById(`esc_target_${taskId}`);
+        const newWorker = targetSel ? targetSel.value : "SKL-102";
+        const oldWorker = task.idSkladnika;
+        task.idSkladnika = newWorker;
+        if (inc) {
+          addHistory(inc, `UC-03: Eskalace vyřešena – úkol ${taskId} přeřazen z ${oldWorker} na ${newWorker} (příčina: ${note}) -> End Event: Eskalace vyřešena`, "Průmyslový logistik");
+        }
+        showNotice(`Eskalace úkolu ${taskId} vyřešena: úkol přeřazen na ${newWorker}.`, "ok");
+      } else if (action === "CLOSE_MANUAL") {
+        task.casDokonceni = nowStr();
+        const evid = state.evidenceRecords.find(e => e.idPripadu === task.idPripadu);
+        if (evid) {
+          evid.stavNapravy = "Uzavrena";
+          evid.casUzavreniNapravy = nowStr();
+        }
+        if (inc) {
+          inc.stav = "Chybový díl vydán a chyba zaevidována";
+          inc.casUzavreni = nowStr();
+          addHistory(inc, `UC-03: Eskalace vyřešena – díl již fyzicky vydán mimo čtečku (poznámka: ${note}). Uzavřena eskalace i evidence.`, "Průmyslový logistik");
+        }
+        showNotice(`Eskalace úkolu ${taskId} uzavřena a evidence byla manuálně dokončena.`, "ok");
+      }
+      render();
+    }
+
+    function updateDmnThreshold(val) {
+      const n = parseFloat(val);
+      if (!isNaN(n) && n >= 0) {
+        state.dmnThresholdHours = n;
+        showNotice(`Prahová hodnota DMN upravena na > ${n} hod (REQ-F-13 – platí pro nově zpracované odchylky).`, "ok");
+        render();
+      }
+    }
+
+    function switchRole(role) {
+      state.activeRole = role;
+      clearNotice();
+      if (role === "IT") state.activeTab = "batches";
+      if (role === "LOGISTIK") state.activeTab = "uc01";
+      render();
+    }
+
+    function setTab(tab) { state.activeTab = tab; render(); }
+    function toggle360Preview() { state.scannerPreview360 = !state.scannerPreview360; render(); }
+
+    function resetDemo() {
+      state.seq = { batch: 1, incident: 1, evidence: 1, task: 1, anomaly: 1 };
+      state.importBatches = [];
+      state.incidents = [];
+      state.evidenceRecords = [];
+      state.wmsTasks = [];
+      state.anomalyLogs = [];
+      state.itAlerts = [];
+      state.dmnThresholdHours = 1;
+      showNotice("Všechna data v paměti byla vymazána (výchozí práh DMN: > 1 hod). Spusťte testovací dávku v roli Datový inženýr (IT).", "ok");
+      render();
+    }
+
+    function statusBadge(stav) {
+      if (stav.includes("Anomálie") || stav.includes("Selhání")) return `<span class="tag tag-warn">${stav}</span>`;
+      if (stav.includes("vydán") || stav.includes("bez FIFO") || stav === "Uzavrena" || stav.includes("vyřešena")) return `<span class="tag tag-ok">${stav}</span>`;
+      if (stav.includes("prověření") || stav.includes("Čeká") || stav === "Otevrena") return `<span class="tag tag-dark">${stav}</span>`;
+      return `<span class="tag">${stav}</span>`;
+    }
+
+    function renderKPIs() {
+      const totalInc = state.incidents.length;
+      const falseCount = state.anomalyLogs.length;
+      const falsePct = totalInc > 0 ? ((falseCount / totalInc) * 100).toFixed(1) : "0.0";
+      const pendingDisputed = state.incidents.filter(i => i.stav === "K prověření logistikem").length;
+      const activeWMS = state.wmsTasks.filter(t => !t.casDokonceni).length;
+      const activeEsc = state.wmsTasks.filter(t => t.stavEskalace === "Aktivni").length;
+
+      return `
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Detekované odchylky</div>
+            <div class="kpi-val">${totalInc}</div>
+            <div class="kpi-sub">Dávek: ${state.importBatches.length}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">K prověření (UC-01)</div>
+            <div class="kpi-val">${pendingDisputed}</div>
+            <div class="kpi-sub">Sporné případy z DMN</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Aktivní úkoly WMS (UC-02)</div>
+            <div class="kpi-val">${activeWMS}</div>
+            <div class="kpi-sub">Čeká na výdej skladníkem</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Aktivní eskalace (UC-03)</div>
+            <div class="kpi-val" style="color:${activeEsc > 0 ? 'var(--danger)' : 'var(--forest)'}">${activeEsc}</div>
+            <div class="kpi-sub">Po vypršení 2h SLA</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">KPI: Falešně pozitivní</div>
+            <div class="kpi-val">${falsePct} %</div>
+            <div class="kpi-sub">${falseCount} záznamů v KPI logu</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderITView() {
+      const tabs = `
+        <div class="tabs">
+          <button class="tab-btn ${state.activeTab === 'batches' ? 'active' : ''}" onclick="setTab('batches')">1. Přírůstkové dávky & Validace (REQ-F-01/02)</button>
+          <button class="tab-btn ${state.activeTab === 'dmn' ? 'active' : ''}" onclick="setTab('dmn')">2. Pravidla DMN 1.3 (REQ-F-04/13)</button>
+          <button class="tab-btn ${state.activeTab === 'kpi' ? 'active' : ''}" onclick="setTab('kpi')">3. Log anomálií a KPI (${state.anomalyLogs.length})</button>
+          <button class="tab-btn ${state.activeTab === 'audit' ? 'active' : ''}" onclick="setTab('audit')">4. Všechny FIFO případy & Audit (${state.incidents.length})</button>
+        </div>
+      `;
+
+      let content = "";
+
+      if (state.activeTab === "batches") {
+        content = `
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Simulace hodinového přenosu z Datového skladu IT <span class="tag">Timer 1 hod · Service Task</span></h2>
+            </div>
+            <p style="margin-top:0;color:var(--text-secondary)">
+              Spusťte přírůstkovou dávku pro ověření validace, FIFO detekce a všech 6 pravidel DMN triáže (včetně hraniční hodnoty <strong>&gt; 1 hod</strong>: test <code>1,0 h</code> vs. <code>1,1 h</code>).
+            </p>
+            <div class="btn-group" style="margin-bottom:14px">
+              <button class="btn btn-primary" onclick="runFullDMNTestBatch()">Spustit hodinovou dávku (6 pravidel DMN + hranice 1,0 / 1,1 h)</button>
+              <button class="btn" onclick="runCleanBatch()">Spustit čistou dávku (Sklad bez FIFO chyb)</button>
+              <button class="btn btn-danger" onclick="runInvalidBatch()">Simulovat poškozenou dávku (Error End Event)</button>
+            </div>
+            <details style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px">
+              <summary style="cursor:pointer;font-weight:600;color:var(--forest)">+ Vložit vlastní testovací odchylku (pro libovolný test DMN)</summary>
+              <form onsubmit="submitCustomDeviation(event)" style="margin-top:10px">
+                <div class="form-grid">
+                  <div class="field">
+                    <label>Typ pohybu (Vstup 1 DMN)</label>
+                    <select name="typPohybu">
+                      ${MOVEMENT_TYPES.map(t => `<option value="${t}">${t}</option>`).join("")}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Starší díl na skladě (Vstup 2 DMN)</label>
+                    <select name="dilNaSklade">
+                      <option value="true">Ano (true)</option>
+                      <option value="false">Ne (false)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Stáří dílu v hod (Vstup 3 DMN)</label>
+                    <input type="number" step="0.1" name="stariDiluHod" value="1.0" required />
+                  </div>
+                  <div class="field">
+                    <label>ID opomenuté palety</label>
+                    <input type="text" name="idOpomenutePalety" value="PAL-1890" required />
+                  </div>
+                  <div class="field">
+                    <label>Kód dílu</label>
+                    <input type="text" name="kodDilu" value="VYL-BLATNIK-L" required />
+                  </div>
+                  <div class="field">
+                    <label>Chybující skladník</label>
+                    <select name="idSkladnika">
+                      <option value="SKL-101">Skladník #101 (SKL-101)</option>
+                      <option value="SKL-102">Skladník #102 (SKL-102)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Lokace palety</label>
+                    <input type="text" name="lokace" value="HALA-A / R05-03" required />
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Zpracovat odchylku přes FIFO + DMN</button>
+              </form>
+            </details>
+          </div>
+
+          ${state.itAlerts.length > 0 ? `
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Chybová hlášení IT (Error End Event) <span class="tag tag-danger">${state.itAlerts.length}</span></h2></div>
+              ${state.itAlerts.map(a => `<div class="alert alert-danger"><strong>[${a.cas}] ${a.idDavky}:</strong> ${a.zprava}</div>`).join("")}
+            </div>
+          ` : ""}
+
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Historie dávek (entita ImportDavky)</h2></div>
+            ${state.importBatches.length === 0 ? `<div class="empty-state">Zatím nebyla spuštěna žádná dávka. Klikněte na tlačítko výše.</div>` : `
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>ID dávky</th><th>Čas</th><th>Název</th><th>Pohybů</th><th>Výsledný stav dávky</th><th>Poznámka</th></tr></thead>
+                  <tbody>
+                    ${state.importBatches.map(b => `
+                      <tr>
+                        <td><strong>${b.idDavky}</strong></td>
+                        <td>${b.casSpusteni}</td>
+                        <td>${b.nazev}</td>
+                        <td>${b.pocetPohybu}</td>
+                        <td>${statusBadge(b.stavDavky)}</td>
+                        <td>${b.chybovaZprava || "–"}</td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+        `;
+      } else if (state.activeTab === "dmn") {
+        const T = state.dmnThresholdHours;
+        content = `
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">DMN 1.3: Klasifikovat a roztřídit FIFO chybu <span class="tag tag-dark">Hit Policy: FIRST</span></h2>
+              <div class="btn-group">
+                <label style="font-size:12px;font-weight:600;color:var(--emerald-dark)">Hraniční hodnota (stáří &gt; X hod, REQ-F-13):</label>
+                <input type="number" step="0.5" min="0" value="${T}" style="width:72px" onchange="updateDmnThreshold(this.value)" />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>#</th><th>typPohybu</th><th>dilNaSklade</th><th>stariDiluHod</th><th>Výstup DMN (akceTriaze)</th><th>Větev BPMN</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td><strong>1</strong></td><td>Systémová výjimka (blokace/korekce)</td><td>libovolně</td><td>libovolně</td><td><span class="tag tag-warn">Vyřadit (falešná chyba)</span></td><td>Falešná chyba → Log KPI</td></tr>
+                  <tr><td><strong>2</strong></td><td>Neznámý / neúplný</td><td>libovolně</td><td>libovolně</td><td><span class="tag tag-dark">Kontrola logistikem (sporný případ)</span></td><td>Sporný případ → UC-01</td></tr>
+                  <tr><td><strong>3</strong></td><td>Standardní výdej</td><td>true (Ano)</td><td><strong>&gt; ${T}</strong></td><td><span class="tag tag-ok">Automatická náprava (WMS)</span></td><td>AND Split (Evidence + UC-02)</td></tr>
+                  <tr><td><strong>4</strong></td><td>Standardní výdej</td><td>true (Ano)</td><td><strong>&lt;= ${T}</strong></td><td><span class="tag tag-dark">Kontrola logistikem (sporný případ)</span></td><td>Sporný případ → UC-01</td></tr>
+                  <tr><td><strong>5</strong></td><td>Standardní výdej</td><td>false (Ne)</td><td><strong>&gt; ${T}</strong></td><td><span class="tag">Pouze zaevidovat</span></td><td>Pouze evidence → EvidenceChyb</td></tr>
+                  <tr><td><strong>6</strong></td><td>libovolně (záchytné pravidlo)</td><td>libovolně</td><td>libovolně</td><td><span class="tag tag-dark">Kontrola logistikem (sporný případ)</span></td><td>Sporný případ → UC-01</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      } else if (state.activeTab === "kpi") {
+        content = `
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Log anomálií a KPI (entita LogAnomaliiKPI) <span class="tag">REQ-F-05</span></h2></div>
+            ${state.anomalyLogs.length === 0 ? `<div class="empty-state">Žádné vyřazené falešné chyby zatím nebyly zalogovány.</div>` : `
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>ID logu</th><th>ID případu</th><th>Zdroj vyřazení</th><th>Typ pohybu</th><th>Důvod vyřazení</th><th>Čas</th></tr></thead>
+                  <tbody>
+                    ${state.anomalyLogs.map(l => `
+                      <tr>
+                        <td><strong>${l.idLogu}</strong></td>
+                        <td>${l.idPripadu}</td>
+                        <td><span class="tag">${l.zdrojVyrazeni}</span></td>
+                        <td>${l.typPohybu}</td>
+                        <td>${l.duvodVyrazeni}</td>
+                        <td>${l.casZalogovani}</td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+        `;
+      } else {
+        content = renderAllIncidentsAudit();
+      }
+
+      return `
+        <div class="rbac-strip">
+          <div><strong>Role: Datový inženýr (IT) / Vlastník procesu</strong><small>Správa přírůstkových dávek, sledování chybových hlášení, KPI logu anomálií a pravidel DMN (práh &gt; ${state.dmnThresholdHours} hod).</small></div>
+          <span class="tag tag-dark">Pool: Datový sklad IT + Monitoring</span>
+        </div>
+        ${renderKPIs()}
+        ${tabs}
+        ${content}
+      `;
+    }
+
+    function renderLogistikView() {
+      const disputed = state.incidents.filter(i => i.stav === "K prověření logistikem");
+      const activeEsc = state.wmsTasks.filter(t => t.stavEskalace === "Aktivni");
+      const openTasks = state.wmsTasks.filter(t => !t.casDokonceni);
+
+      const tabs = `
+        <div class="tabs">
+          <button class="tab-btn ${state.activeTab === 'uc01' ? 'active' : ''}" onclick="setTab('uc01')">UC-01: Sporné případy (${disputed.length})</button>
+          <button class="tab-btn ${state.activeTab === 'uc03' ? 'active' : ''}" onclick="setTab('uc03')">UC-03: Eskalace SLA > 2h (${activeEsc.length})</button>
+          <button class="tab-btn ${state.activeTab === 'monitor' ? 'active' : ''}" onclick="setTab('monitor')">Monitoring WMS úkolů (${openTasks.length})</button>
+          <button class="tab-btn ${state.activeTab === 'evidence' ? 'active' : ''}" onclick="setTab('evidence')">Evidence chyb FIFO (${state.evidenceRecords.length})</button>
+          <button class="tab-btn ${state.activeTab === 'audit' ? 'active' : ''}" onclick="setTab('audit')">Audit stavů (${state.incidents.length})</button>
+        </div>
+      `;
+
+      let content = "";
+
+      if (state.activeTab === "uc01") {
+        content = `
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">UC-01: Prověřit spornou FIFO chybu <span class="tag tag-dark">User Task · REQ-F-06</span></h2>
+            </div>
+            ${disputed.length === 0 ? `<div class="empty-state">Fronta sporných případů je prázdná. (Spusťte testovací dávku v roli IT.)</div>` :
+              disputed.map(inc => `
+                <div class="case-box">
+                  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
+                    <strong>${inc.idPripadu} · ${inc.kodDilu}</strong>
+                    <span class="tag">DMN pravidlo #${inc.dmnRule}</span>
+                  </div>
+                  <div style="font-size:12px;color:var(--muted);margin-top:3px">${inc.dmnReason}</div>
+                  <div class="case-meta">
+                    <div><span>ID pohybu / Zakázka</span><strong>${inc.idPohybuChybneho} / ${inc.idZakazky}</strong></div>
+                    <div><span>Opomenutá paleta</span><strong>${inc.idOpomenutePalety}</strong></div>
+                    <div><span>Typ pohybu</span><strong>${inc.typPohybu}</strong></div>
+                    <div><span>Stáří dílu / Na skladě</span><strong>${inc.stariOpomenutehoDiluHod} hod / ${inc.dilNaSklade ? "Ano" : "Ne"}</strong></div>
+                    <div><span>Chybující skladník</span><strong>${inc.idSkladnika} (${inc.lokace})</strong></div>
+                  </div>
+                  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--border);padding-top:10px">
+                    <button class="btn btn-primary btn-sm" onclick="resolveDisputed('${inc.idPripadu}', 'VALID_IN_STOCK')">Platná chyba – díl na skladě (AND Split → WMS)</button>
+                    <button class="btn btn-sm" onclick="resolveDisputed('${inc.idPripadu}', 'VALID_NO_STOCK')">Platná chyba – díl již není na skladě (Pouze evidence)</button>
+                    <div style="display:flex;gap:6px;flex:1;min-width:260px">
+                      <input type="text" id="reason_${inc.idPripadu}" placeholder="Povinný důvod při vyřazení (např. blokace jakosti)..." style="flex:1" />
+                      <button class="btn btn-danger btn-sm" onclick="resolveDisputed('${inc.idPripadu}', 'FALSE')">Vyřadit jako anomálii</button>
+                    </div>
+                  </div>
+                </div>
+              `).join("")
+            }
+          </div>
+        `;
+      } else if (state.activeTab === "uc03") {
+        content = `
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">UC-03: Vyřešit eskalaci výdeje (SLA > 2 hod) <span class="tag tag-danger">User Task · REQ-F-12</span></h2>
+            </div>
+            ${activeEsc.length === 0 ? `<div class="empty-state">Žádné aktivní eskalace. Pro otestování přejděte na záložku „Monitoring WMS úkolů“ a klikněte na „Simulovat vypršení 2h SLA“.</div>` :
+              activeEsc.map(t => `
+                <div class="case-box escalated">
+                  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
+                    <strong>Eskalace úkolu ${t.idUkolu} (${t.idPripadu})</strong>
+                    <span class="tag tag-danger">PO LHŮTĚ SLA (> 2 hod) · Úkol u skladníka stále aktivní</span>
+                  </div>
+                  <div class="case-meta">
+                    <div><span>Přiřazený skladník</span><strong>${t.idSkladnika}</strong></div>
+                    <div><span>Opomenutá paleta</span><strong>${t.idOpomenutePalety} (${t.kodDilu})</strong></div>
+                    <div><span>Lokace</span><strong>${t.cilovaLokace}</strong></div>
+                    <div><span>Odesláno do WMS</span><strong>${t.casOdeslani}</strong></div>
+                  </div>
+                  <div class="form-grid" style="margin-top:8px">
+                    <div class="field">
+                      <label>Povinná příčina prodlení (AC-03.2)</label>
+                      <input type="text" id="esc_note_${t.idUkolu}" placeholder="Např. skladník odešel ze směny / paleta zablokována..." />
+                    </div>
+                    <div class="field">
+                      <label>Přeřadit na skladníka</label>
+                      <select id="esc_target_${t.idUkolu}">
+                        <option value="SKL-101" ${t.idSkladnika === 'SKL-102' ? 'selected' : ''}>Skladník #101 (SKL-101)</option>
+                        <option value="SKL-102" ${t.idSkladnika === 'SKL-101' ? 'selected' : ''}>Skladník #102 (SKL-102)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="btn-group">
+                    <button class="btn btn-primary btn-sm" onclick="resolveEscalation('${t.idUkolu}', 'REASSIGN')">Přeřadit úkol a uzavřít eskalaci</button>
+                    <button class="btn btn-sm" onclick="resolveEscalation('${t.idUkolu}', 'CLOSE_MANUAL')">Uzavřít eskalaci – díl již fyzicky vydán</button>
+                  </div>
+                </div>
+              `).join("")
+            }
+          </div>
+        `;
+      } else if (state.activeTab === "monitor") {
+        content = `
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Aktivní prioritní úkoly ve čtečkách WMS <span class="tag">Non-Interrupting Timer 2h</span></h2>
+            </div>
+            ${openTasks.length === 0 ? `<div class="empty-state">Žádné aktivní úkoly k fyzické nápravě.</div>` : `
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>ID úkolu</th><th>Případ</th><th>Skladník</th><th>Paleta / Lokace</th><th>SLA</th><th>Eskalace</th><th>Testovací akce</th></tr></thead>
+                  <tbody>
+                    ${openTasks.map(t => `
+                      <tr>
+                        <td><strong>${t.idUkolu}</strong></td>
+                        <td>${t.idPripadu}</td>
+                        <td>${t.idSkladnika}</td>
+                        <td><strong>${t.idOpomenutePalety}</strong><br><small style="color:var(--muted)">${t.cilovaLokace}</small></td>
+                        <td>${t.eskalovano ? `<span class="tag tag-danger">${t.lhutaSLA}</span>` : `<span class="tag">${t.lhutaSLA}</span>`}</td>
+                        <td>${statusBadge(t.stavEskalace)}</td>
+                        <td>
+                          ${!t.eskalovano ? `<button class="btn btn-warn btn-sm" onclick="simulateSLABreach('${t.idUkolu}')">Simulovat vypršení 2h SLA</button>` : `<small style="color:var(--muted)">Eskalováno</small>`}
+                        </td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+        `;
+      } else if (state.activeTab === "evidence") {
+        content = `
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Tabulka evidence chyb FIFO (entita EvidenceChyb – pouze čtení) <span class="tag">REQ-F-07/10</span></h2></div>
+            ${state.evidenceRecords.length === 0 ? `<div class="empty-state">Zatím nebyly zaevidovány žádné platné FIFO chyby.</div>` : `
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>ID záznamu</th><th>Případ</th><th>Chybující skladník</th><th>Díl / Paleta</th><th>Typ akce</th><th>Stav nápravy</th><th>Zápis / Uzavření</th></tr></thead>
+                  <tbody>
+                    ${state.evidenceRecords.map(e => `
+                      <tr>
+                        <td><strong>${e.idZaznamu}</strong></td>
+                        <td>${e.idPripadu}</td>
+                        <td>${e.idChybujicihoSkladnika}</td>
+                        <td>${e.kodDilu}<br><small style="color:var(--muted)">${e.idOpomenutePalety}</small></td>
+                        <td><span class="tag">${e.typZaverecneAkce}</span></td>
+                        <td>${statusBadge(e.stavNapravy)}</td>
+                        <td>${e.casZapisu} / ${e.casUzavreniNapravy || "–"}</td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+        `;
+      } else {
+        content = renderAllIncidentsAudit();
+      }
+
+      return `
+        <div class="rbac-strip">
+          <div><strong>Role: Průmyslový logistik (#L01)</strong><small>Prověřování sporných případů (UC-01), řešení eskalací po 2h SLA (UC-03) a čtení evidence chyb.</small></div>
+          <span class="tag tag-dark">Lane: Průmyslový logistik</span>
+        </div>
+        ${renderKPIs()}
+        ${tabs}
+        ${content}
+      `;
+    }
+
+    function renderSkladnikView(workerId) {
+      const myTasks = state.wmsTasks.filter(t => t.idSkladnika === workerId && !t.casDokonceni);
+      const completedCount = state.wmsTasks.filter(t => t.idSkladnika === workerId && t.casDokonceni).length;
+
+      return `
+        <div class="rbac-strip">
+          <div>
+            <strong>Role: Zaměstnanec logistiky – ${workerId} (čtečka WMS)</strong>
+            <small>RBAC izolace (REQ-NF-02): Vidíte pouze své aktivní prioritní úkoly. Přístup k evidenci chyb, KPI a DMN je zakázán.</small>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-sm" onclick="toggle360Preview()">
+              ${state.scannerPreview360 ? "Ukončit náhled 360 px" : "Náhled čtečky 360 px (REQ-NF-03)"}
+            </button>
+          </div>
+        </div>
+
+        <div class="${state.scannerPreview360 ? 'scanner-frame-active' : ''}">
+          <div class="card" style="margin-bottom:0">
+            <div class="card-header">
+              <h2 class="card-title">UC-02: Prioritní FIFO výdej (${workerId}) <span class="tag tag-dark">${myTasks.length} aktivní</span></h2>
+              <small style="color:var(--muted)">Dokončeno dnes: ${completedCount}</small>
+            </div>
+
+            ${myTasks.length === 0 ? `
+              <div class="empty-state">Nemáte žádné aktivní prioritní úkoly k přednostnímu výdeji.</div>
+            ` : myTasks.map(t => `
+              <div class="scanner-task">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+                  <strong>${t.idUkolu} (${t.idPripadu})</strong>
+                  ${t.eskalovano
+                    ? `<span class="tag tag-danger">PO LHŮTĚ SLA – eskalováno</span>`
+                    : `<span class="tag">Lhůta SLA: ${t.lhutaSLA}</span>`}
+                </div>
+                <div style="margin-top:6px;font-size:13px;color:var(--text-secondary)">
+                  Díl: <strong>${t.kodDilu}</strong><br>
+                  Lokace: <strong>${t.cilovaLokace}</strong>
+                </div>
+                <div class="scanner-big-id">
+                  <small style="display:block;font-size:10px;color:var(--muted);font-weight:600">OČEKÁVANÉ ID OPOMENUTÉ PALETY</small>
+                  ${t.idOpomenutePalety}
+                </div>
+                <div class="field" style="margin-bottom:8px">
+                  <label>Naskenujte čárový kód palety</label>
+                  <input type="text" id="scan_${t.idUkolu}" placeholder="Zadejte nebo nasimulujte sken ID palety..." />
+                </div>
+                <div class="btn-group" style="margin-bottom:8px">
+                  <button class="btn btn-sm" onclick="fillScan('${t.idUkolu}', '${t.idOpomenutePalety}')">Simulovat správný sken</button>
+                  <button class="btn btn-sm" onclick="fillScan('${t.idUkolu}', 'PAL-9999-CHYBA')">Simulovat chybný sken</button>
+                </div>
+                <div class="btn-group">
+                  <button class="btn btn-primary" style="flex:1" onclick="confirmPriorityIssue('${t.idUkolu}')">Potvrdit přednostní výdej</button>
+                  ${!t.eskalovano ? `<button class="btn btn-warn btn-sm" onclick="simulateSLABreach('${t.idUkolu}')" title="Test nepřerušovacího časovače 2h">Simulovat 2h SLA</button>` : ""}
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAllIncidentsAudit() {
+      return `
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">Přehled FIFO případů a auditní historie přechodů stavů <span class="tag">REQ-NF-05</span></h2></div>
+          ${state.incidents.length === 0 ? `<div class="empty-state">Žádné FIFO případy v paměti. Spusťte testovací dávku v roli Datový inženýr (IT).</div>` :
+            state.incidents.map(inc => `
+              <div class="case-box">
+                <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
+                  <strong>${inc.idPripadu} · ${inc.kodDilu} (Opomenutá: ${inc.idOpomenutePalety})</strong>
+                  ${statusBadge(inc.stav)}
+                </div>
+                <div style="font-size:12px;color:var(--muted);margin-top:4px">
+                  DMN #${inc.dmnRule}: <strong>${inc.vysledekDMN}</strong> · Typ: ${inc.typPohybu} · Stáří: ${inc.stariOpomenutehoDiluHod} h · Na skladě: ${inc.dilNaSklade ? "Ano" : "Ne"} · Skladník: ${inc.idSkladnika}
+                </div>
+                <ul class="timeline">
+                  ${inc.history.map(h => `<li><strong>[${h.time}] ${h.actor}:</strong> ${h.text}</li>`).join("")}
+                </ul>
+              </div>
+            `).join("")
+          }
+        </div>
+      `;
+    }
+
+    function render() {
+      const root = document.getElementById("appRoot");
+      if (state.activeRole === "IT") root.innerHTML = renderITView();
+      else if (state.activeRole === "LOGISTIK") root.innerHTML = renderLogistikView();
+      else if (state.activeRole === "SKLADNIK_101") root.innerHTML = renderSkladnikView("SKL-101");
+      else root.innerHTML = renderSkladnikView("SKL-102");
+    }
+
+    render();
+  </script>
+</body>
+</html>
